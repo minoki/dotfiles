@@ -40,6 +40,9 @@ if [[ $(uname -s) = Darwin ]]; then
     if [ -x "/opt/local/lib/ImageMagick7/bin/magick" ]; then
         alias magick="/opt/local/lib/ImageMagick7/bin/magick"
     fi
+    if [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
+        alias tailscale=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+    fi
 fi
 
 code-remote() {
