@@ -42,6 +42,30 @@ if [[ $(uname -s) = Darwin ]]; then
     fi
 fi
 
+code-remote() {
+  if [[ $# -lt 1 || $# -gt 2 ]]; then
+    echo "usage: code-remote <host> [path]" >&2
+    return 1
+  fi
+
+  local host="$1"
+  local remote_path="$2"
+
+  if [[ -n "$remote_path" ]]; then
+    code --remote "ssh-remote+${host}" "$remote_path"
+  else
+    code --remote "ssh-remote+${host}"
+  fi
+}
+_code-remote() {
+  if (( CURRENT == 2 )); then
+    local -a hosts
+    hosts=(${(f)"$(awk '/^Host / && $2 !~ /[*?]/ {for (i=2;i<=NF;i++) print $i}' ~/.ssh/config 2>/dev/null)"})
+    _describe 'host' hosts
+  fi
+}
+compdef _code-remote code-remote
+
 # TeX Live
 for year in 2026 2025 2024 2023 2022 2021; do
     prefix="/usr/local/texlive/$year"
