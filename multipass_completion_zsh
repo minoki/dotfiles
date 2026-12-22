@@ -1,0 +1,155 @@
+#compdef multipass
+
+# インスタンス名を補完（引数で状態を絞り込み可能: 例 _multipass_instances Running Stopped）
+_multipass_instances() {
+  local -a states names
+  states=("$@")
+  local name st
+  while IFS=, read -r name st _; do
+    if (( ${#states[@]} == 0 || ${states[(Ie)$st]} )); then
+      names+=("$name")
+    fi
+  done < <(multipass list --format=csv 2>/dev/null | tail -n +2)
+  compadd -a names
+}
+
+# スナップショット（instance.snapshot 形式）を補完
+_multipass_snapshots() {
+  local -a snaps
+  snaps=(${(f)"$(multipass list --snapshots --format=csv 2>/dev/null | tail -n +2 | awk -F, 'NF >= 2 {print $1"."$2}')"})
+  compadd -a snaps
+}
+
+_multipass_instances_and_snapshots() {
+  _multipass_snapshots
+  _multipass_instances
+}
+
+_multipass_aliases() {
+  local -a al
+  al=(${(f)"$(multipass aliases --format=csv 2>/dev/null | tail -n +2 | cut -d, -f1)"})
+  compadd -a al
+}
+
+_multipass_setting_keys() {
+  local -a keys
+  keys=(${=$(multipass get --keys 2>/dev/null)})
+  compadd -a keys
+}
+
+_multipass() {
+  local ret=1 state
+  local -a cmds
+  cmds=(
+    'alias:Create an alias'
+    'aliases:List aliases'
+    'authenticate:Authenticate with the Multipass service'
+    'clone:Clone a stopped instance'
+    'delete:Delete instances or snapshots'
+    'exec:Run a command in an instance'
+    'find:Find available images'
+    'get:Get a setting'
+    'help:Show help for a command'
+    'info:Show information about instances or snapshots'
+    'launch:Create and start an instance'
+    'list:List instances'
+    'mount:Mount a local directory into an instance'
+    'networks:List network interfaces'
+    'purge:Purge deleted instances'
+    'recover:Recover deleted instances'
+    'restart:Restart instances'
+    'restore:Restore an instance from a snapshot'
+    'set:Set a setting'
+    'shell:Open a shell in an instance'
+    'snapshot:Take a snapshot of a stopped instance'
+    'start:Start instances'
+    'stop:Stop instances'
+    'suspend:Suspend instances'
+    'transfer:Transfer files to or from an instance'
+    'umount:Unmount a directory'
+    'unalias:Remove an alias'
+    'version:Show the version'
+  )
+
+  _arguments -C \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '(-v --verbose)'{-v,--verbose}'[Increase logging verbosity]' \
+    '1: :->command' \
+    '*:: :->args' && ret=0
+
+  case $state in
+    command)
+      _describe -t commands 'multipass command' cmds && ret=0
+      ;;
+    args)
+      case $words[1] in
+        alias)
+          _arguments '--no-map-working-directory' '*:definition:' && ret=0 ;;
+        aliases|networks)
+          _arguments '--format[output format]:format:(table json csv yaml)' && ret=0 ;;
+        clone)
+          _arguments '--name[name of the clone]:name:' \
+            '*:instance:_multipass_instances Stopped' && ret=0 ;;
+        delete)
+          _arguments '--all[delete all instances]' '--purge[purge immediately]' \
+            '*:instance or snapshot:_multipass_instances_and_snapshots' && ret=0 ;;
+        exec)
+          _arguments '--working-directory[working directory in the instance]:directory:_files -/' \
+            '--no-map-working-directory' \
+            '1:instance:_multipass_instances Running' \
+            '*:command:_command_names' && ret=0 ;;
+        find)
+          _arguments '--show-unsupported' '--force-update' \
+            '--format[output format]:format:(table json csv yaml)' && ret=0 ;;
+        get)
+          _arguments '--raw' '--keys' '1:key:_multipass_setting_keys' && ret=0 ;;
+        help)
+          _describe -t commands 'multipass command' cmds && ret=0 ;;
+        info)
+          _arguments '--format[output format]:format:(table json csv yaml)' '--snapshots' \
+            '*:instance or snapshot:_multipass_instances_and_snapshots' && ret=0 ;;
+        launch)
+          _arguments '--cpus[number of CPUs]:count:' '--disk[disk size]:size:' \
+            '--memory[memory size]:size:' '--name[instance name]:name:' \
+            '--cloud-init[cloud-init file]:file:_files' '--bridged' \
+            '--mount[directory to mount]:directory:_files -/' \
+            '--network[network specification]:network:' && ret=0 ;;
+        list|ls)
+          _arguments '--format[output format]:format:(table json csv yaml)' '--snapshots' && ret=0 ;;
+        mount)
+          _arguments '--gid-map[gid mapping]:mapping:' '--uid-map[uid mapping]:mapping:' \
+            '1:source directory:_files -/' '2:instance path:_multipass_instances Running' && ret=0 ;;
+        recover)
+          _arguments '--all' '*:instance:_multipass_instances Deleted' && ret=0 ;;
+        restart|suspend)
+          _arguments '--all' '*:instance:_multipass_instances Running' && ret=0 ;;
+        restore)
+          _arguments '--destructive' '*:snapshot:_multipass_snapshots' && ret=0 ;;
+        set)
+          _arguments '1:key:_multipass_setting_keys' '2:value:' && ret=0 ;;
+        shell|sh|connect)
+          _arguments '1:instance:_multipass_instances Running Stopped Suspended' && ret=0 ;;
+        snapshot)
+          _arguments '--name[snapshot name]:name:' '--comment[comment]:comment:' \
+            '*:instance:_multipass_instances Stopped' && ret=0 ;;
+        start)
+          _arguments '--all' '*:instance:_multipass_instances Stopped Suspended' && ret=0 ;;
+        stop)
+          _arguments '--all' '--cancel' '--force' '--time[seconds before force stop]:seconds:' \
+            '*:instance:_multipass_instances Running Starting Restarting' && ret=0 ;;
+        transfer|copy-files)
+          _arguments '--parents' '--recursive' '*:file:_files' && ret=0 ;;
+        umount|unmount)
+          _arguments '*:instance:_multipass_instances' && ret=0 ;;
+        unalias)
+          _arguments '*:alias:_multipass_aliases' && ret=0 ;;
+        *)
+          _files && ret=0 ;;
+      esac
+      ;;
+  esac
+
+  return ret
+}
+
+_multipass "$@"

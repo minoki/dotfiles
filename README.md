@@ -23,4 +23,5 @@ mkdir homebrew && curl -L https://github.com/Homebrew/brew/tarball/master | tar 
 mkdir -p .zsh/completion
 cd .zsh/completion
 ln -s /opt/local/share/git/contrib/completion/git-completion.zsh _git
+ln -s $DOTFILES/multipass_completion_zsh _multipass
 ```
